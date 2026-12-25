@@ -2,9 +2,20 @@
 
 An agentic AI assistant that plans multi-step requests, works with Gmail and Google Calendar, and asks for approval before it acts.
 
-- **frontend/**: React + TypeScript (Vite). Sign in, chat, tasks, approvals, settings.
-- **backend/**: FastAPI + PostgreSQL. Auth, tasks, conversations, approvals, memory, Google connection.
+- **frontend/**: React + TypeScript (Vite). Dashboard, AI assistant chat, tasks, approval center, settings, light and dark mode. Works on phones, tablets and desktops.
+- **backend/**: FastAPI + PostgreSQL. Auth (with sign-out and password change), tasks, conversations, approvals, memory, Google connection, rate limiting and request logging.
 - **backend/app/agent/**: the AI agent. A mock agent ships for now; the real LangGraph agent plugs in here ([docs/agent-integration.md](docs/agent-integration.md)).
+
+## Docs
+
+| Doc | For |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | how the pieces fit, security, who owns what |
+| [docs/api-contract.md](docs/api-contract.md) | the agent contract: chat → pending approval → decision → result, with examples |
+| [docs/api.md](docs/api.md) | every endpoint and error code |
+| [docs/agent-integration.md](docs/agent-integration.md) | Person 2: plugging in the real agent |
+| [docs/database.md](docs/database.md) | tables and migrations |
+| [docs/configuration.md](docs/configuration.md) | environment variables |
 
 ## Run it locally
 
@@ -59,9 +70,18 @@ Until the real agent is plugged in, the chat runs on a mock that does nothing fo
 ## Tests and checks
 
 ```bash
-cd backend && source venv/bin/activate && pytest   # uses a separate personal_assistant_test database
-cd frontend && npm run build && npm run lint
+# Backend: pytest, against a separate personal_assistant_test database (Docker must be running)
+cd backend && source venv/bin/activate && pytest
+
+# Frontend: unit tests (Vitest + React Testing Library), type check + build, lint
+cd frontend && npm test && npm run build && npm run lint
+
+# End-to-end (Playwright): starts its own API on :8010 and Vite on :5180,
+# against a personal_assistant_e2e database it rebuilds every run
+cd frontend && npm run test:e2e
 ```
+
+The e2e tests need Docker running, `backend/venv` set up, and Google Chrome installed. Without Chrome, run `npx playwright install chromium` and set `PW_CHANNEL=chromium`. They run on a desktop browser and on a phone-sized screen.
 
 ## Connecting Google (optional)
 
@@ -79,14 +99,16 @@ All routes are under `/api` and, except register and login, need the header `Aut
 
 | Area | Routes |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /users/me` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` |
+| Users | `GET/PATCH /users/me`, `POST /users/me/password`, `GET/PATCH /users/me/settings` |
+| Conversations | `GET/POST /conversations`, `GET/DELETE /conversations/{id}` |
+| Agent | `POST /agent/chat`, `GET /agent/status/{conversation_id}` |
+| Approvals | `GET /approvals?status=pending\|decided`, `GET /approvals/{action_id}`, `POST /approvals/{action_id}/decision` with `{"action_id": "...", "decision": "approved"\|"declined"}` |
 | Tasks | `GET/POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` |
-| Chat | `POST /chat`, `GET /conversations`, `GET/DELETE /conversations/{id}` |
-| Approvals | `GET /approvals?status=pending\|decided`, `POST /approvals/{action_id}` with `{"decision": "approved"\|"declined"}` |
 | Memory | `GET /memories`, `DELETE /memories`, `DELETE /memories/{id}` |
 | Google | `GET /google/status`, `GET /google/connect`, `DELETE /google/connection` |
 
-The tables are described in [docs/database.md](docs/database.md).
+Details and error codes: [docs/api.md](docs/api.md). The agent flow with examples: [docs/api-contract.md](docs/api-contract.md).
 
 ## Database migrations
 
@@ -96,3 +118,6 @@ Tables are managed with Alembic. After adding or changing a model in `backend/ap
 alembic revision --autogenerate -m "describe the change"
 alembic upgrade head
 ```
+
+Check the generated file first: see [docs/database.md](docs/database.md#migrations).
+# personal-ai-assistant
