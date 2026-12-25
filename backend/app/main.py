@@ -7,6 +7,9 @@ from app.api.deps import SessionDep
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import ApiError, register_error_handlers
+from app.core.logging import RequestLogMiddleware, setup_logging
+
+setup_logging(settings.log_level)
 
 app = FastAPI(
     title="Personal AI Executive Assistant",
@@ -18,9 +21,12 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID", "Retry-After"],
 )
+# Added last, so it runs first: every request gets an id and one log line.
+app.add_middleware(RequestLogMiddleware)
 register_error_handlers(app)
 app.include_router(api_router)
 

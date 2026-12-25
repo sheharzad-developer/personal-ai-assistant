@@ -43,16 +43,17 @@ export type PlanStep = {
   tool: string | null
 }
 
-export type ActionStatus = 'pending' | 'executed' | 'declined' | 'failed'
+export type ApprovalStatus = 'pending' | 'executed' | 'declined' | 'failed'
 
-export type Action = {
-  id: string
+/** An action the agent proposed. Its first four fields are the contract's `pending_approval`. */
+export type Approval = {
+  action_id: string
+  action_type: string // e.g. send_email, create_calendar_event
+  description: string
+  details: Record<string, unknown> // exactly what the user approves
   conversation_id: string
-  type: string // e.g. send_email, create_event
-  summary: string
-  details: Record<string, unknown>
-  status: ActionStatus
-  outcome_message: string | null
+  status: ApprovalStatus
+  result_message: string | null
   result: Record<string, unknown> | null
   created_at: string
   decided_at: string | null
@@ -63,14 +64,17 @@ export type Message = {
   role: 'user' | 'assistant'
   content: string
   plan: PlanStep[] | null
-  status: string | null
-  action: Action | null
+  status: string | null // completed, pending_approval, failed; executed/declined for an outcome
+  approval: Approval | null
   created_at: string
 }
+
+export type AgentStatus = 'idle' | 'running' | 'completed' | 'pending_approval' | 'failed'
 
 export type Conversation = {
   id: string
   title: string
+  agent_status: AgentStatus
   created_at: string
   updated_at: string
 }
@@ -79,13 +83,36 @@ export type ConversationDetail = Conversation & { messages: Message[] }
 
 export type ChatResponse = {
   conversation_id: string
+  message: string
+  status: 'completed' | 'pending_approval' | 'failed'
+  plan: PlanStep[]
+  pending_approval: Approval | null
   user_message: Message
-  reply: Message
+  assistant_message: Message
 }
 
+export type AgentStatusResponse = {
+  conversation_id: string
+  status: AgentStatus
+  pending_approvals: Approval[]
+  last_message: Message | null
+  updated_at: string
+}
+
+/** The contract's final result (status + message), plus what changed. */
 export type DecisionResponse = {
-  action: Action
-  message: Message
+  status: 'success' | 'failed' | 'declined'
+  message: string
+  approval: Approval
+  assistant_message: Message
+}
+
+export type Theme = 'system' | 'light' | 'dark'
+
+export type Settings = {
+  theme: Theme
+  default_task_priority: TaskPriority
+  updated_at: string
 }
 
 export type Memory = {

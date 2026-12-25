@@ -1,26 +1,32 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client'
-import type { Action, DecisionResponse } from '../api/types'
+import type { Approval, DecisionResponse } from '../api/types'
 import { notifyApprovalsChanged } from '../lib/events'
 import { formatDateTime, formatTime } from '../lib/format'
 import StatusBadge from './StatusBadge'
 
 const ACTION_LABELS: Record<string, string> = {
   send_email: 'Send email',
+  create_calendar_event: 'Create calendar event',
+  update_calendar_event: 'Update calendar event',
+  delete_calendar_event: 'Delete calendar event',
+  // older names
   create_event: 'Create calendar event',
   update_event: 'Update calendar event',
   delete_event: 'Delete calendar event',
 }
 
+const EVENT_TYPES = new Set(['create_calendar_event', 'update_calendar_event', 'create_event', 'update_event'])
+
 type Props = {
-  action: Action
+  approval: Approval
   onDecided: (result: DecisionResponse) => void
   showContext?: boolean // show the date and a link to the conversation
 }
 
 /** Shows exactly what the assistant wants to do, with Approve and Decline buttons. */
-export default function ApprovalCard({ action, onDecided, showContext = false }: Props) {
+export default function ApprovalCard({ approval, onDecided, showContext = false }: Props) {
   const [busy, setBusy] = useState<'approved' | 'declined' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -28,7 +34,7 @@ export default function ApprovalCard({ action, onDecided, showContext = false }:
     setBusy(decision)
     setError(null)
     try {
-      const result = await api.decide(action.id, decision)
+      const result = await api.decide(approval.action_id, decision)
       notifyApprovalsChanged()
       onDecided(result)
     } catch (err) {
@@ -39,14 +45,17 @@ export default function ApprovalCard({ action, onDecided, showContext = false }:
   }
 
   return (
-    <div className={`approval-card approval-${action.status}`}>
+    <section
+      className={`approval-card approval-${approval.status}`}
+      aria-label={`${ACTION_LABELS[approval.action_type] ?? approval.action_type}: ${approval.status}`}
+    >
       <div className="approval-header">
-        <span className="approval-type">{ACTION_LABELS[action.type] ?? action.type}</span>
-        <StatusBadge status={action.status} />
+        <span className="approval-type">{ACTION_LABELS[approval.action_type] ?? approval.action_type}</span>
+        <StatusBadge status={approval.status} />
       </div>
-      <p className="approval-summary">{action.summary}</p>
-      <ActionDetails action={action} />
-      {action.status === 'pending' ? (
+      <p className="approval-summary">{approval.description}</p>
+      <ActionDetails approval={approval} />
+      {approval.status === 'pending' ? (
         <div className="approval-buttons">
           <button className="btn btn-primary" disabled={busy !== null} onClick={() => void decide('approved')}>
             {busy === 'approved' ? 'Approving…' : 'Approve'}
@@ -56,26 +65,30 @@ export default function ApprovalCard({ action, onDecided, showContext = false }:
           </button>
         </div>
       ) : (
-        action.outcome_message && <p className="approval-outcome">{action.outcome_message}</p>
+        approval.result_message && <p className="approval-outcome">{approval.result_message}</p>
       )}
-      {error && <p className="error-text">{error}</p>}
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
       {showContext && (
         <div className="approval-meta">
           <span>
-            {action.decided_at
-              ? `Decided ${formatDateTime(action.decided_at)}`
-              : `Requested ${formatDateTime(action.created_at)}`}
+            {approval.decided_at
+              ? `Decided ${formatDateTime(approval.decided_at)}`
+              : `Requested ${formatDateTime(approval.created_at)}`}
           </span>
-          <Link to={`/chat/${action.conversation_id}`}>Open conversation</Link>
+          <Link to={`/chat/${approval.conversation_id}`}>Open conversation</Link>
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
-function ActionDetails({ action }: { action: Action }) {
-  const details = action.details
-  if (action.type === 'send_email') {
+function ActionDetails({ approval }: { approval: Approval }) {
+  const details = approval.details
+  if (approval.action_type === 'send_email') {
     return (
       <dl className="details">
         <dt>To</dt>
@@ -95,7 +108,7 @@ function ActionDetails({ action }: { action: Action }) {
       </dl>
     )
   }
-  if (action.type === 'create_event' || action.type === 'update_event') {
+  if (EVENT_TYPES.has(approval.action_type)) {
     return (
       <dl className="details">
         <dt>Title</dt>

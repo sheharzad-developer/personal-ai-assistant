@@ -70,7 +70,11 @@ export default function RegisterPage() {
           />
           <span className="muted small">At least 8 characters.</span>
         </div>
-        {error && <p className="error-text">{error}</p>}
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? 'Creating account…' : 'Create account'}
         </button>

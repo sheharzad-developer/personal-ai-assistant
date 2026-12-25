@@ -32,13 +32,19 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">EA</span>Executive Assistant
         </div>
-        <nav>
+        <nav aria-label="Main">
+          <NavLink to="/" end className="nav-link">
+            Dashboard
+          </NavLink>
           <NavLink to="/chat" className="nav-link">
-            Chat
+            Assistant
           </NavLink>
           <NavLink to="/tasks" className="nav-link">
             Tasks
@@ -58,12 +64,12 @@ export default function Layout() {
         <div className="sidebar-footer">
           <div className="user-name">{user?.full_name}</div>
           <div className="user-email">{user?.email}</div>
-          <button className="btn btn-ghost btn-small" onClick={logout}>
+          <button className="btn btn-ghost btn-small" onClick={() => void logout()}>
             Sign out
           </button>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

@@ -9,8 +9,11 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.agent import get_agent
+from app.agent.mock import MockAgent
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import limiter
 from app.main import app
 from app.models import Base
 
@@ -52,9 +55,14 @@ def client(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
             yield db
 
     app.dependency_overrides[get_db] = override_get_db
+    # Tests run against the mock agent even after the real one is plugged into get_agent(),
+    # so they stay fast, free and predictable. A test can still override it with its own agent.
+    app.dependency_overrides[get_agent] = MockAgent
+    limiter.reset()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    limiter.reset()
 
 
 @pytest.fixture

@@ -1,11 +1,13 @@
 import type {
-  Action,
+  AgentStatusResponse,
+  Approval,
   ChatResponse,
   Conversation,
   ConversationDetail,
   DecisionResponse,
   GoogleStatus,
   Memory,
+  Settings,
   Task,
   TaskInput,
   TokenResponse,
@@ -88,9 +90,15 @@ export const api = {
     request<TokenResponse>('/auth/register', { method: 'POST', body }),
   login: (body: { email: string; password: string }) =>
     request<TokenResponse>('/auth/login', { method: 'POST', body }),
-  me: () => request<User>('/auth/me'),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  me: () => request<User>('/users/me'),
   updateMe: (body: Partial<Pick<User, 'full_name' | 'timezone' | 'memory_enabled'>>) =>
     request<User>('/users/me', { method: 'PATCH', body }),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    request<TokenResponse>('/users/me/password', { method: 'POST', body }),
+  getSettings: () => request<Settings>('/users/me/settings'),
+  updateSettings: (body: Partial<Pick<Settings, 'theme' | 'default_task_priority'>>) =>
+    request<Settings>('/users/me/settings', { method: 'PATCH', body }),
 
   listTasks: () => request<Task[]>('/tasks'),
   createTask: (body: TaskInput) => request<Task>('/tasks', { method: 'POST', body }),
@@ -98,14 +106,19 @@ export const api = {
   deleteTask: (id: string) => request<void>(`/tasks/${id}`, { method: 'DELETE' }),
 
   sendMessage: (body: { message: string; conversation_id: string | null }) =>
-    request<ChatResponse>('/chat', { method: 'POST', body }),
+    request<ChatResponse>('/agent/chat', { method: 'POST', body }),
+  agentStatus: (conversationId: string) => request<AgentStatusResponse>(`/agent/status/${conversationId}`),
   listConversations: () => request<Conversation[]>('/conversations'),
   getConversation: (id: string) => request<ConversationDetail>(`/conversations/${id}`),
   deleteConversation: (id: string) => request<void>(`/conversations/${id}`, { method: 'DELETE' }),
 
-  listApprovals: (status: 'pending' | 'decided') => request<Action[]>(`/approvals?status=${status}`),
+  listApprovals: (status: 'pending' | 'decided') => request<Approval[]>(`/approvals?status=${status}`),
+  getApproval: (actionId: string) => request<Approval>(`/approvals/${actionId}`),
   decide: (actionId: string, decision: 'approved' | 'declined') =>
-    request<DecisionResponse>(`/approvals/${actionId}`, { method: 'POST', body: { decision } }),
+    request<DecisionResponse>(`/approvals/${actionId}/decision`, {
+      method: 'POST',
+      body: { action_id: actionId, decision },
+    }),
 
   listMemories: () => request<Memory[]>('/memories'),
   deleteMemory: (id: string) => request<void>(`/memories/${id}`, { method: 'DELETE' }),

@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     # Fernet key that encrypts stored Google tokens.
     token_encryption_key: str | None = None
 
+    # Logging: DEBUG, INFO, WARNING or ERROR. Request bodies, headers and query strings are never logged.
+    log_level: str = "INFO"
+
+    # Requests allowed per client per minute. Counted in memory, per server process.
+    rate_limit_enabled: bool = True
+    login_rate_limit: int = 10  # per IP address
+    register_rate_limit: int = 5  # per IP address
+    chat_rate_limit: int = 30  # per signed-in user
+
     @property
     def google_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret and self.token_encryption_key)

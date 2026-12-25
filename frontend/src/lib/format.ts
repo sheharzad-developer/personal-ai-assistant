@@ -13,8 +13,7 @@ export function formatDate(date: string): string {
 }
 
 /** Today's date as "YYYY-MM-DD", in local time. */
-export function todayIso(): string {
-  const now = new Date()
+export function todayIso(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }

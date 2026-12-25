@@ -1,5 +1,5 @@
 def remember(client, headers, text):
-    return client.post("/api/chat", json={"message": text}, headers=headers).json()
+    return client.post("/api/agent/chat", json={"message": text}, headers=headers).json()
 
 
 def test_remembered_facts_can_be_listed_and_deleted(client, auth):
@@ -19,7 +19,7 @@ def test_remembered_facts_can_be_listed_and_deleted(client, auth):
 def test_nothing_is_saved_when_memory_is_off(client, auth):
     client.patch("/api/users/me", json={"memory_enabled": False}, headers=auth)
     body = remember(client, auth, "Remember that I like green tea")
-    assert "turned off" in body["reply"]["content"]
+    assert "turned off" in body["message"]
     assert client.get("/api/memories", headers=auth).json() == []
 
 

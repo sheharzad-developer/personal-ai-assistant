@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Task, TaskInput, TaskPriority, TaskStatus } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import { formatDate, todayIso } from '../lib/format'
 
 type Filter = 'all' | TaskStatus
@@ -138,9 +139,12 @@ function sortTasks(tasks: Task[]): Task[] {
 type NewTaskFormProps = { onCreate: (input: TaskInput) => Promise<void>; ready: boolean }
 
 function NewTaskForm({ onCreate, ready }: NewTaskFormProps) {
+  const { settings } = useAuth()
+  const defaultPriority = settings?.default_task_priority ?? 'medium'
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
-  const [priority, setPriority] = useState<TaskPriority>('medium')
+  const [chosenPriority, setPriority] = useState<TaskPriority | null>(null) // null = the default from Settings
+  const priority = chosenPriority ?? defaultPriority
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -149,12 +153,14 @@ function NewTaskForm({ onCreate, ready }: NewTaskFormProps) {
     if (!ready || !title.trim()) return
     setBusy(true)
     setError(null)
+    const sent = { title, dueDate, priority: chosenPriority, description }
     try {
       await onCreate({ title, priority, due_date: dueDate || null, description: description.trim() || null })
-      setTitle('')
-      setDueDate('')
-      setPriority('medium')
-      setDescription('')
+      // Clear only what was sent: the user may have started typing the next task meanwhile.
+      setTitle((current) => (current === sent.title ? '' : current))
+      setDueDate((current) => (current === sent.dueDate ? '' : current))
+      setPriority((current) => (current === sent.priority ? null : current))
+      setDescription((current) => (current === sent.description ? '' : current))
     } catch (err) {
       setError(errorMessage(err))
     } finally {

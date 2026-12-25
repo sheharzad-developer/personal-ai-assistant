@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -34,3 +35,23 @@ class UserUpdate(BaseModel):
             except (ZoneInfoNotFoundError, ValueError):
                 raise ValueError("Unknown time zone. Use a name like Asia/Karachi or Europe/London.")
         return value
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class SettingsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    theme: Literal["system", "light", "dark"]
+    default_task_priority: Literal["low", "medium", "high"]
+    updated_at: datetime
+
+
+class SettingsUpdate(BaseModel):
+    """Fields left out stay as they are."""
+
+    theme: Literal["system", "light", "dark"] | None = None
+    default_task_priority: Literal["low", "medium", "high"] | None = None

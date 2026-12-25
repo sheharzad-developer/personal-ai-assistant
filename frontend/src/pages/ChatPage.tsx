@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
-import type { Conversation, DecisionResponse, Message } from '../api/types'
+import type { AgentStatus, Conversation, DecisionResponse, Message } from '../api/types'
 import ApprovalCard from '../components/ApprovalCard'
 import PlanSteps from '../components/PlanSteps'
 import StatusBadge from '../components/StatusBadge'
@@ -14,6 +14,14 @@ const SUGGESTIONS = [
   'Remember that I prefer morning meetings',
 ]
 
+const STATUS_TEXT: Record<AgentStatus, string> = {
+  idle: 'Ready',
+  running: 'Working on it…',
+  completed: 'Done',
+  pending_approval: 'Waiting for your approval',
+  failed: 'Something went wrong',
+}
+
 // The messages on screen and which conversation they belong to (null = a new chat).
 type Thread = { id: string | null; messages: Message[] }
 
@@ -21,18 +29,23 @@ export default function ChatPage() {
   const { conversationId } = useParams()
   const currentId = conversationId ?? null
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [thread, setThread] = useState<Thread>({ id: null, messages: [] })
   const [loadError, setLoadError] = useState<{ id: string; message: string } | null>(null)
-  const [draft, setDraft] = useState('')
+  // A prompt can be passed in from the dashboard: /chat?prompt=...
+  const [draft, setDraft] = useState(() => searchParams.get('prompt') ?? '')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const composerRef = useRef<HTMLTextAreaElement>(null)
 
   const messages = thread.id === currentId ? thread.messages : []
   const failedToLoad = currentId !== null && loadError?.id === currentId ? loadError.message : null
   const loading = currentId !== null && thread.id !== currentId && failedToLoad === null
+  const currentConversation = conversations.find((c) => c.id === currentId) ?? null
+  const agentStatus: AgentStatus = sending ? 'running' : (currentConversation?.agent_status ?? 'idle')
 
   // Several list requests can be in flight at once; only the newest one may update the list.
   const listRequest = useRef(0)
@@ -67,6 +80,15 @@ export default function ChatPage() {
     }
   }, [currentId, thread.id])
 
+  // A prompt from the dashboard: focus the composer with the cursor after the text, ready to finish it.
+  const hasPrompt = searchParams.has('prompt')
+  useEffect(() => {
+    const box = composerRef.current
+    if (!hasPrompt || !box) return
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+  }, [hasPrompt])
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages.length, sending])
@@ -81,7 +103,7 @@ export default function ChatPage() {
       content: message,
       plan: null,
       status: null,
-      action: null,
+      approval: null,
       created_at: new Date().toISOString(),
     }
     setSending(true)
@@ -90,8 +112,8 @@ export default function ChatPage() {
     setThread({ id: currentId, messages: [...earlier, optimistic] })
     try {
       const result = await api.sendMessage({ message, conversation_id: currentId })
-      setThread({ id: result.conversation_id, messages: [...earlier, result.user_message, result.reply] })
-      if (result.reply.action) notifyApprovalsChanged()
+      setThread({ id: result.conversation_id, messages: [...earlier, result.user_message, result.assistant_message] })
+      if (result.pending_approval) notifyApprovalsChanged()
       if (result.conversation_id !== currentId) navigate(`/chat/${result.conversation_id}`, { replace: true })
       refreshConversations()
     } catch (err) {
@@ -106,13 +128,15 @@ export default function ChatPage() {
   function handleDecided(result: DecisionResponse) {
     setThread((current) =>
       // The user may have switched conversations while the decision was being saved.
-      current.id !== result.action.conversation_id
+      current.id !== result.approval.conversation_id
         ? current
         : {
             ...current,
             messages: [
-              ...current.messages.map((m) => (m.action?.id === result.action.id ? { ...m, action: result.action } : m)),
-              result.message,
+              ...current.messages.map((m) =>
+                m.approval?.action_id === result.approval.action_id ? { ...m, approval: result.approval } : m,
+              ),
+              result.assistant_message,
             ],
           },
     )
@@ -166,10 +190,22 @@ export default function ChatPage() {
         ))}
       </aside>
 
-      <section className="chat-panel">
-        <div className="messages">
+      <section className="chat-panel" aria-label="Conversation">
+        {currentConversation && (
+          <header className="chat-header">
+            <h1 className="chat-title">{currentConversation.title}</h1>
+            <span className={`agent-status agent-${agentStatus}`} role="status">
+              {STATUS_TEXT[agentStatus]}
+            </span>
+          </header>
+        )}
+        <div className="messages" role="log" aria-live="polite" aria-busy={sending}>
           {loading && <p className="muted center">Loading conversation…</p>}
-          {failedToLoad && <p className="error-text center">{failedToLoad}</p>}
+          {failedToLoad && (
+            <p className="error-text center" role="alert">
+              {failedToLoad}
+            </p>
+          )}
           {!loading && !failedToLoad && messages.length === 0 && (
             <div className="chat-welcome">
               <h1>How can I help?</h1>
@@ -197,7 +233,11 @@ export default function ChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        {sendError && <p className="error-text composer-error">{sendError}</p>}
+        {sendError && (
+          <p className="error-text composer-error" role="alert">
+            {sendError}
+          </p>
+        )}
         <form
           className="composer"
           onSubmit={(event) => {
@@ -206,6 +246,7 @@ export default function ChatPage() {
           }}
         >
           <textarea
+            ref={composerRef}
             aria-label="Message"
             placeholder="Ask your assistant… (Enter to send, Shift+Enter for a new line)"
             rows={2}
@@ -231,15 +272,15 @@ export default function ChatPage() {
 
 function MessageBubble({ message, onDecided }: { message: Message; onDecided: (result: DecisionResponse) => void }) {
   // Replies that report an approval outcome (or a failure) get a status badge.
-  const outcome = message.role === 'assistant' && !message.action ? message.status : null
+  const outcome = message.role === 'assistant' && !message.approval ? message.status : null
   return (
     <div className={`message message-${message.role}`}>
       <div className="bubble">
         <p className="message-text">{message.content}</p>
         {message.plan && message.plan.length > 0 && (
-          <PlanSteps steps={message.plan} actionStatus={message.action?.status} />
+          <PlanSteps steps={message.plan} approvalStatus={message.approval?.status} />
         )}
-        {message.action && <ApprovalCard action={message.action} onDecided={onDecided} />}
+        {message.approval && <ApprovalCard approval={message.approval} onDecided={onDecided} />}
         {outcome && outcome !== 'completed' && <StatusBadge status={outcome} />}
       </div>
     </div>

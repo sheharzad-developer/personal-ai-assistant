@@ -9,7 +9,20 @@ from app.models.conversation import Conversation, Message
 from app.models.google_credential import GoogleCredential
 from app.models.memory import Memory
 from app.models.pending_action import PendingAction
+from app.models.revoked_token import RevokedToken
+from app.models.settings import UserSettings
 from app.models.task import Task
 from app.models.user import User
 
-__all__ = ["Base", "Conversation", "GoogleCredential", "Memory", "Message", "PendingAction", "Task", "User"]
+__all__ = [
+    "Base",
+    "Conversation",
+    "GoogleCredential",
+    "Memory",
+    "Message",
+    "PendingAction",
+    "RevokedToken",
+    "Task",
+    "User",
+    "UserSettings",
+]

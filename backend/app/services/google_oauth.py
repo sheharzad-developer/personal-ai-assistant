@@ -50,7 +50,8 @@ def authorization_url(user_id: uuid.UUID) -> str:
 
 
 def user_id_from_state(state: str) -> uuid.UUID | None:
-    return read_token(state, STATE_PURPOSE)
+    claims = read_token(state, STATE_PURPOSE)
+    return claims.user_id if claims else None
 
 
 def exchange_code(code: str) -> dict[str, Any]:

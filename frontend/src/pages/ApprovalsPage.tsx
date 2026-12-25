@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorMessage } from '../api/client'
-import type { Action } from '../api/types'
+import type { Approval } from '../api/types'
 import ApprovalCard from '../components/ApprovalCard'
 
 export default function ApprovalsPage() {
-  const [pending, setPending] = useState<Action[] | null>(null)
-  const [history, setHistory] = useState<Action[]>([])
+  const [pending, setPending] = useState<Approval[] | null>(null)
+  const [history, setHistory] = useState<Approval[]>([])
   const [error, setError] = useState<string | null>(null)
 
   // Quick decisions can overlap their reloads; only the newest reload may update the page.
@@ -41,8 +41,8 @@ export default function ApprovalsPage() {
         <h2>Waiting for you</h2>
         {pending === null && !error && <p className="muted">Loading…</p>}
         {pending?.length === 0 && <div className="empty-state">Nothing is waiting for your approval.</div>}
-        {pending?.map((action) => (
-          <ApprovalCard key={action.id} action={action} onDecided={load} showContext />
+        {pending?.map((approval) => (
+          <ApprovalCard key={approval.action_id} approval={approval} onDecided={load} showContext />
         ))}
       </section>
 
@@ -51,7 +51,7 @@ export default function ApprovalsPage() {
         {history.length === 0 ? (
           <p className="muted">No decisions yet.</p>
         ) : (
-          history.map((action) => <ApprovalCard key={action.id} action={action} onDecided={load} showContext />)
+          history.map((approval) => <ApprovalCard key={approval.action_id} approval={approval} onDecided={load} showContext />)
         )}
       </section>
     </div>

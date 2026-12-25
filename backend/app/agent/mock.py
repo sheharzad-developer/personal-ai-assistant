@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from app.agent.interface import (
     ActionDecision,
-    ActionOutcome,
+    ActionResult,
     AgentReply,
     AgentRequest,
     PlanStep,
@@ -36,24 +36,24 @@ class MockAgent:
             return self._propose_event(request, text)
         return self._introduce(request)
 
-    def resume(self, decision: ActionDecision) -> ActionOutcome:
+    def resume(self, decision: ActionDecision) -> ActionResult:
         if not decision.approved:
-            return ActionOutcome(status="declined", message="Okay, I won't do that.")
-        if decision.type == "send_email":
+            return ActionResult(status="declined", message="Okay, I won't do that.")
+        if decision.action_type == "send_email":
             recipients = ", ".join(decision.details.get("to", []))
-            return ActionOutcome(
-                status="executed",
+            return ActionResult(
+                status="success",
                 message=f"Email sent to {recipients}. (Mock agent: nothing was actually sent.)",
-                result={"simulated": True},
+                data={"simulated": True},
             )
-        if decision.type == "create_event":
+        if decision.action_type == "create_calendar_event":
             title = decision.details.get("title", "Event")
-            return ActionOutcome(
-                status="executed",
+            return ActionResult(
+                status="success",
                 message=f"Added “{title}” to your calendar. (Mock agent: nothing was actually created.)",
-                result={"simulated": True},
+                data={"simulated": True},
             )
-        return ActionOutcome(status="failed", message=f"I don't know how to do “{decision.type}” yet.")
+        return ActionResult(status="failed", message=f"I don't know how to do “{decision.action_type}” yet.")
 
     def _remember(self, request: AgentRequest, text: str) -> AgentReply:
         fact = re.sub(r"^remember(\s+that)?[\s:,]*", "", text, flags=re.IGNORECASE).strip()
@@ -79,15 +79,15 @@ class MockAgent:
         )
         return AgentReply(
             message=f"I've drafted an email to {to}. Please review it: I'll only send it if you approve.",
-            status="awaiting_approval",
+            status="pending_approval",
             plan=[
                 PlanStep(description="Understand the request", status="done"),
                 PlanStep(description="Draft the email", status="done", tool="gmail"),
                 PlanStep(description=f"Send the email to {to}", status="waiting", tool="gmail"),
             ],
-            proposed_action=ProposedAction(
-                type="send_email",
-                summary=f"Send email to {to}: {subject}",
+            pending_approval=ProposedAction(
+                action_type="send_email",
+                description=f"Send email to {to}: {subject}",
                 details={"to": recipients, "cc": [], "subject": subject, "body": body},
             ),
         )
@@ -101,14 +101,14 @@ class MockAgent:
         when = start.strftime("%A %d %B, %H:%M")
         return AgentReply(
             message=f"You look free tomorrow at 10:00. Shall I add “{title}” to your calendar?",
-            status="awaiting_approval",
+            status="pending_approval",
             plan=[
                 PlanStep(description="Check your calendar for a free slot", status="done", tool="calendar"),
                 PlanStep(description=f"Create the event for {when}", status="waiting", tool="calendar"),
             ],
-            proposed_action=ProposedAction(
-                type="create_event",
-                summary=f"Create event “{title}”, {when}",
+            pending_approval=ProposedAction(
+                action_type="create_calendar_event",
+                description=f"Create calendar event “{title}”, {when}",
                 details={
                     "title": title,
                     "start": start.isoformat(),

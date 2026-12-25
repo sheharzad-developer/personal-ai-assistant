@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
-import type { GoogleStatus, Memory, User } from '../api/types'
+import type { GoogleStatus, Memory, TaskPriority, Theme, User } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime } from '../lib/format'
 
@@ -15,10 +15,12 @@ export default function SettingsPage() {
     <div className="page">
       <header className="page-header">
         <h1>Settings</h1>
-        <p className="muted">Your profile, what the assistant remembers, and connected accounts.</p>
+        <p className="muted">Your profile, preferences, account, what the assistant remembers, and connected accounts.</p>
       </header>
       {googleResult && <GoogleNotice result={googleResult} onClose={() => setSearchParams({})} />}
       <ProfileSection user={user} onSaved={setUser} />
+      <PreferencesSection />
+      <AccountSection user={user} />
       <MemorySection user={user} onSaved={setUser} />
       <GoogleSection />
     </div>
@@ -44,6 +46,165 @@ function GoogleNotice({ result, onClose }: { result: string; onClose: () => void
 }
 
 type SectionProps = { user: User; onSaved: (user: User) => void }
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'system', label: 'Match my device' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+function PreferencesSection() {
+  const { settings, updateSettings } = useAuth()
+  const [error, setError] = useState<string | null>(null)
+
+  async function change(changes: { theme?: Theme; default_task_priority?: TaskPriority }) {
+    setError(null)
+    try {
+      await updateSettings(changes)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="preferences-title">
+      <h2 id="preferences-title">Preferences</h2>
+      {settings === null ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <fieldset className="field">
+            <legend>Appearance</legend>
+            <div className="segmented">
+              {THEMES.map((theme) => (
+                <label key={theme.value} className={settings.theme === theme.value ? 'active' : ''}>
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={theme.value}
+                    checked={settings.theme === theme.value}
+                    onChange={() => void change({ theme: theme.value })}
+                  />
+                  {theme.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="field">
+            <label htmlFor="default-priority">Default priority for new tasks</label>
+            <select
+              id="default-priority"
+              value={settings.default_task_priority}
+              onChange={(event) => void change({ default_task_priority: event.target.value as TaskPriority })}
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </>
+      )}
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function AccountSection({ user }: { user: User }) {
+  const { replaceToken } = useAuth()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+
+  async function submit() {
+    if (next !== confirm) {
+      setResult({ ok: false, text: "The new passwords don't match." })
+      return
+    }
+    setBusy(true)
+    setResult(null)
+    try {
+      const response = await api.changePassword({ current_password: current, new_password: next })
+      replaceToken(response.access_token)
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+      setResult({ ok: true, text: 'Password changed. You were signed out on your other devices.' })
+    } catch (err) {
+      setResult({ ok: false, text: errorMessage(err) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="account-title">
+      <h2 id="account-title">Account</h2>
+      <p className="muted small">
+        Signed in as <strong>{user.email}</strong> · member since {new Date(user.created_at).toLocaleDateString()}
+      </p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          void submit()
+        }}
+      >
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="current-password">Current password</label>
+            <input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="new-password">New password</label>
+            <input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="confirm-password">Confirm new password</label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className="form-actions">
+          <button className="btn btn-primary" disabled={busy || !current || next.length < 8 || !confirm}>
+            {busy ? 'Changing…' : 'Change password'}
+          </button>
+          {result && (
+            <span className={result.ok ? 'success-text' : 'error-text'} role={result.ok ? 'status' : 'alert'}>
+              {result.text}
+            </span>
+          )}
+        </div>
+      </form>
+    </section>
+  )
+}
 
 function ProfileSection({ user, onSaved }: SectionProps) {
   const [fullName, setFullName] = useState(user.full_name)
