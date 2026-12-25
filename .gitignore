@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Secrets: real credentials live in .env files, which must never be committed
+.env
+
+# Frontend (React)
+node_modules/
+dist/
+
+# macOS
+.DS_Store
