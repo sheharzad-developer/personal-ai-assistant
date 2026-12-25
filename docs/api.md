@@ -2,6 +2,21 @@
 
 Base URL: `http://127.0.0.1:8000`. All app routes are under `/api`. The interactive docs at `/docs` are generated from the code, so they always match it.
 
+## At a glance
+
+All routes are under `/api`.
+
+| Area | Routes |
+|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` |
+| Users | `GET/PATCH /users/me`, `POST /users/me/password`, `GET/PATCH /users/me/settings` |
+| Conversations | `GET/POST /conversations`, `GET/DELETE /conversations/{id}` |
+| Agent | `POST /agent/chat`, `GET /agent/status/{conversation_id}` |
+| Approvals | `GET /approvals`, `GET /approvals/{action_id}`, `POST /approvals/{action_id}/decision` |
+| Tasks | `GET/POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` |
+| Memory | `GET /memories`, `DELETE /memories`, `DELETE /memories/{id}` |
+| Google | `GET /google/status`, `GET /google/connect`, `DELETE /google/connection` |
+
 ## Conventions
 
 - **Auth:** every route except register, login and the health checks needs `Authorization: Bearer <token>`. Tokens last 24 hours by default.

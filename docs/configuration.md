@@ -22,6 +22,18 @@ Copy `backend/.env.example` to `backend/.env`. The `.env` file is git-ignored; n
 
 Person 2's agent settings (LLM API key, model name) also go in `backend/.env`, with a placeholder in `.env.example`.
 
+## Connecting Google
+
+The app works without Google. To connect a real Google account:
+
+1. In Google Cloud Console, create an OAuth client of type "Web application".
+2. Add the redirect URI `http://localhost:8000/api/google/callback`.
+3. Enable the Gmail API and the Google Calendar API.
+4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY` in `backend/.env` and restart the API.
+5. In the app, go to **Settings → Connect Google**.
+
+Tokens are stored encrypted. The agent reads them with `get_google_tokens()` (see [agent-integration.md](agent-integration.md#google-access-tokens)).
+
 ## Frontend
 
 The frontend needs no `.env`. In development, Vite forwards `/api` to the backend.

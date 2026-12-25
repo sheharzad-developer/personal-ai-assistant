@@ -23,3 +23,15 @@ export async function sendChat(page: Page, text: string) {
 export function navLink(page: Page, name: string) {
   return page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(`^${name}`) })
 }
+
+/**
+ * Opens a page from the sidebar and waits until its data has loaded.
+ * (waitForLoadState('networkidle') doesn't work here: moving between pages doesn't reload the document.)
+ */
+export async function openPage(page: Page, name: string) {
+  const link = navLink(page, name)
+  await link.click()
+  await expect(link).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByText(/^Loading/)).toHaveCount(0)
+  await expect(page.locator('.skeleton')).toHaveCount(0)
+}

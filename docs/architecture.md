@@ -22,6 +22,31 @@ PostgreSQL 17 (Docker, host port 5433)
 
 Until Person 2's agent is plugged in, `MockAgent` (`backend/app/agent/mock.py`) stands in. It follows the same contract, so the frontend and backend need no changes when the real agent arrives.
 
+## Project structure
+
+```
+personal-ai-assistant/
+├── docker-compose.yml      PostgreSQL on port 5433
+├── backend/
+│   ├── app/
+│   │   ├── api/routes/     HTTP endpoints
+│   │   ├── services/       business rules (chat, approvals, accounts…)
+│   │   ├── models/         database tables
+│   │   ├── schemas/        request and response shapes
+│   │   ├── core/           config, security, logging, rate limiting
+│   │   └── agent/          the AI agent: contract, mock, and the real agent's package
+│   ├── migrations/         Alembic migrations
+│   └── tests/              pytest
+├── frontend/
+│   ├── src/
+│   │   ├── pages/          Dashboard, Chat, Tasks, Approvals, Settings, Login, Register
+│   │   ├── components/     approval card, layout, plan steps…
+│   │   ├── api/            API client and types
+│   │   └── auth/           sign-in state and settings
+│   └── e2e/                Playwright tests
+└── docs/                   these docs and the README screenshots
+```
+
 ## Backend layers
 
 - **Routes** (`app/api/routes/`) handle HTTP only: parse the request, get the user from the token, call a service, shape the response.
